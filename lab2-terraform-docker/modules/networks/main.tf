@@ -2,8 +2,12 @@ resource "docker_network" "frontend" {
   name   = "${var.project}-frontend"
   driver = "bridge"
 
+  # gateway and aux_address are set explicitly: Docker fills them in anyway, and
+  # without them Terraform sees a difference at every plan and wants to rebuild the network
   ipam_config {
-    subnet = var.frontend_subnet
+    subnet      = var.frontend_subnet
+    gateway     = cidrhost(var.frontend_subnet, 1)
+    aux_address = {}
   }
 
   dynamic "labels" {
@@ -22,7 +26,9 @@ resource "docker_network" "backend" {
   internal = true
 
   ipam_config {
-    subnet = var.backend_subnet
+    subnet      = var.backend_subnet
+    gateway     = cidrhost(var.backend_subnet, 1)
+    aux_address = {}
   }
 
   dynamic "labels" {
