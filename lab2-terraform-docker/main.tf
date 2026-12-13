@@ -6,6 +6,12 @@ locals {
   }
   app_port = 5000
   app_dir  = "${path.module}/../lab-ch4-docker/app"
+
+  # keep the logs of each container small (rotation)
+  log_opts = {
+    "max-size" = "10m"
+    "max-file" = "3"
+  }
 }
 
 # The database password is generated, it is never written in the code.
@@ -33,6 +39,11 @@ resource "docker_volume" "pgdata" {
       label = labels.key
       value = labels.value
     }
+  }
+
+  # the data lives here: Terraform refuses to destroy this volume
+  lifecycle {
+    prevent_destroy = true
   }
 }
 
@@ -70,6 +81,10 @@ resource "docker_container" "db" {
   image   = docker_image.postgres.image_id
   restart = "unless-stopped"
 
+  memory     = var.container_memory_mb
+  log_driver = "json-file"
+  log_opts   = local.log_opts
+
   env = [
     "POSTGRES_DB=${var.db_name}",
     "POSTGRES_USER=${var.db_user}",
@@ -86,6 +101,13 @@ resource "docker_container" "db" {
     container_path = "/var/lib/postgresql/data"
   }
 
+  healthcheck {
+    test     = ["CMD-SHELL", "pg_isready -U ${var.db_user} -d ${var.db_name}"]
+    interval = "10s"
+    timeout  = "5s"
+    retries  = 5
+  }
+
   dynamic "labels" {
     for_each = local.labels
     content {
@@ -99,6 +121,10 @@ resource "docker_container" "app" {
   name    = "${var.project}-app"
   image   = docker_image.app.image_id
   restart = "unless-stopped"
+
+  memory     = var.container_memory_mb
+  log_driver = "json-file"
+  log_opts   = local.log_opts
 
   env = [
     "DB_HOST=db",
@@ -132,6 +158,10 @@ resource "docker_container" "proxy" {
   name    = "${var.project}-proxy"
   image   = docker_image.nginx.image_id
   restart = "unless-stopped"
+
+  memory     = var.container_memory_mb
+  log_driver = "json-file"
+  log_opts   = local.log_opts
 
   networks_advanced {
     name = module.networks.frontend_name

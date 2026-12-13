@@ -87,3 +87,14 @@ variable "db_user" {
   type        = string
   default     = "notes"
 }
+
+variable "container_memory_mb" {
+  description = "Memory limit of each container, in MB"
+  type        = number
+  default     = 256
+
+  validation {
+    condition     = var.container_memory_mb >= 64 && var.container_memory_mb <= 2048
+    error_message = "container_memory_mb must be between 64 and 2048."
+  }
+}
